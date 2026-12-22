@@ -37,8 +37,11 @@ CATDIR3=vos:cfis/wishes_1/forced_src_csv/
 USER=`whoami`
 #Directory for work
 WORKINGDIR=/scratch/work_${SURVEY}/
+#WORKINGDIR=/arc/projects/unions/catalogues/unions/GAaP_photometry/${SURVEY}/
 #Directories of the images
 IMDIR=vos:cfis/
+#Directories of the Euclid images
+IMDIREUCLID=/arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6_Euclid/
 #Path to configuration files
 CONFIGPATH=RUNTIME/config/
 #Path to modified script files
@@ -53,7 +56,8 @@ POINTINGLIST=testtile.txt #ugriz_tiles.txt
 #File containing Deep Spec-z for photo-z comparison 
 DEEPZCAT=/net/home/fohlen11/hendrik/data/DEEP2/DEEP2_specz.cat
 #File containing Seb's spec-z for photo-z comparison 
-ZCAT=/arc/home/hendrik/UNIONS/redshifts/2024-05-07/redshifts-2024-05-07.asc
+#ZCAT=/arc/home/hendrik/UNIONS/redshifts/2024-05-07/redshifts-2024-05-07.asc
+ZCAT=/arc/home/hendrik/UNIONS/redshifts/zensus_20261019.parquet
 #Table to translate HSCPipe skytileID into UNIONS xxx.yyy
 HSCSKYIDLIST=/arc/home/hendrik/UNIONS/radec_center_new_unions_tracts_cfis_with_xxx_yyy.lis
 #Machine type
@@ -77,7 +81,7 @@ OPTLIST="NOCONFIG PACKROOT RUNROOT RUNTIME SURVEY USER \
   THELIPATH THELIPACKVERS NTHREAD \
   REFRESHRATE LOGFILE \
   MACHINE DEEPZCAT ZCAT HSCSKYIDLIST\
-  CATDIR CATDIR2 CATDIR3 IMDIR"
+  CATDIR CATDIR2 CATDIR3 IMDIR IMDIREUCLID"
 #}}}
 
 #Read any command line options  {{{
