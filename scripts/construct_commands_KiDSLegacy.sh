@@ -77,6 +77,10 @@ do
       image_dir=${2} # Directory where the images live.
       shift 2
       ;;
+    -idE)
+      image_dir_Euclid=${2} # Directory where the images live.
+      shift 2
+      ;;
     -fi)
       field_name=${2} # Field name (MP convenction).
       shift 2
@@ -348,6 +352,42 @@ do
     fi
 done
 
+### Prepare Euclid images.
+for mode in ${MODE}
+do
+    if [ "${mode}" = "PREPAREEUCLID" ]; then
+	
+	### Loop over all Euclid bands.
+	for band in VIS Y J H
+	do
+	    ### Create band directory.
+	    wdband=${mdfield}/${band}
+	    test ! -d ${wdband} && mkdir ${wdband}
+    	    prefix=UNIONS
+	    filter=$band
+	    if [ $band = "VIS" ]
+	    then
+		filter=I
+	    fi
+    	    base=$image_dir_Euclid/${prefix}.${xxx}.${yyy}.${filter}
+	    if [ -s $base.fits ] && [ -s $base.weight.fits ]
+	    then
+		if [ ! -s $md/$field_name/$filter/${field_name}_${band}.fits ] || \
+		       [ ! -s $md/$field_name/$filter/${field_name}_${band}.weight.fits ]
+		then
+    		    echo -n rsync -atvuz $base.fits $md/$field_name/$band/${field_name}_${band}.fits \;
+    		    echo -n rsync -atvuz $base.weight.fits $md/$field_name/$band/${field_name}_${band}.weight.fits \;
+		fi
+	    else
+		set -e
+		echo -n ic -p -32 -c 10000 10000 \'0\' \
+		     \>$md/$field_name/$band/${field_name}_${band}.weight.fits \;
+	    fi
+	done
+	echo sleep 1
+    fi
+done
+
 ### Convert HSCPipe CSV catalogue (can only be run after images are available, i.e. after PREPARE) 
 for mode in ${MODE}
 do
@@ -382,7 +422,7 @@ do
   if [ "${mode}" = "GAUSSIANISE" ]; then
       
       ### Loop over all bands.
-      for band in u g r i z z2
+      for band in u g r i z z2 VIS Y J H
       do
 	  ### band directory.
 	  wdband=${mdfield}/${band}
@@ -406,8 +446,8 @@ do
 		   $field_name \
 		   $band \;
 	  fi
+	  echo sleep 1
       done
-      echo sleep 1
   fi
 done
 
@@ -415,7 +455,7 @@ done
 for mode in ${MODE}
 do
     if [ "${mode}" = "GAAP" ]; then
-	for incat in $cat_LDAC3 # $cat_LDAC $cat_LDAC2
+	for incat in $cat_LDAC $cat_LDAC2 $cat_LDAC3
 	do
 	    ### Count the number of objects in the photometric catalogue.
 	    if [ -e $incat ]
@@ -429,7 +469,7 @@ do
 	    fi 
 	    
 	    ### Loop over all bands.
-	    for band in u g r i z z2
+	    for band in u g r i z z2 VIS Y J H
 	    do
 		### band directory.
 		wdband=${mdfield}/${band}
@@ -514,10 +554,11 @@ done
 for mode in ${MODE}
 do
     if [ "${mode}" = "ZPREP" ]; then
-	if [ ! -s ${mdfield}/specz/${field_name}_redshifts-2024-01-04.cat ]
+	#if [ ! -s ${mdfield}/specz/${field_name}_redshifts-2024-01-04.cat ]
+	if [ ! -s ${mdfield}/specz/${field_name}_redshifts-20261019.cat ]
 	then
 	    echo -n mkdir ${mdfield}/specz \;
-	    echo -n bash -xv @RUNROOT@/@SCRIPTPATH@/prepare_specz.sh ${mdfield}/specz/ $field_name $RA $Dec \;
+	    echo -n bash -xv @RUNROOT@/@SCRIPTPATH@/prepare_specz_20261019.sh ${mdfield}/specz/ $field_name $RA $Dec \;
 	fi
 	echo sleep 1
     fi
@@ -550,6 +591,21 @@ do
     fi
 done
 
+### Preparation of 2MASS catalogue.
+for mode in ${MODE}
+do
+  if [ "${mode}" = "2MASSPREP" ]; then
+    if [ ! -f ${mdfield}/2MASS/${field_name}_2MASS.cat ]
+    then
+      echo -n mkdir ${mdfield}/2MASS/ \;
+      echo bash @RUNROOT@/@SCRIPTPATH@/prepare_2MASS_2018-04-10.sh \
+        ${mdfield}/2MASS/ \
+        ${field_name} $RA $Dec \;
+    fi
+    echo sleep 1
+  fi
+done
+
 ### Comparisons SDSS (ugriz bands).
 ### Full tile.
 for mode in ${MODE}
@@ -558,7 +614,7 @@ do
       SDSS_cat=${mdfield}/SDSS/${field_name}_sdssdr10_stars.cat
       if [ -s $SDSS_cat ]
       then
-	  for suffix in "" # "_HSC" # "_SP" ""
+	  for suffix in "" "_SP" "_HSC"
 	  do
 	      ### Loop over all UNIONS bands.
 	      for ending in "" _minaper1p0 #_stars _stars0p7
@@ -591,7 +647,7 @@ do
       PS_cat=${mdfield}/PS/${field_name}_PS1-DR2.cat
       if [ -s $PS_cat ]
       then
-	  for suffix in "" # "_HSC" # "_SP" ""
+	  for suffix in "" "_SP" "_HSC"
 	  do
 	      ### Loop over all UNIONS bands.
 	      for ending in "" _minaper1p0 #_stars _stars0p7
@@ -624,7 +680,7 @@ do
       PGM_cat=${mdfield}/PGM/${field_name}_PGM.cat
       if [ -s $PGM_cat ]
       then
-	  for suffix in "" # "_HSC" # "" "_SP"
+	  for suffix in "" "_SP" "_HSC"
 	  do
 	      ### Loop over all UNIONS bands.
 	      for ending in "" _minaper1p0 #_stars _stars0p7
@@ -649,12 +705,47 @@ do
   fi
 done
 
+### Comparisons 2MASS (NISP bands).
+### Full tile.
+for mode in ${MODE}
+do
+  if [ "${mode}" = "COMPTILE2MASS" ]; then
+      TWOMASS_cat=${mdfield}/2MASS/${field_name}_2MASS.cat
+      if [ -s $TWOMASS_cat ]
+      then
+	  for suffix in "" "_SP" "_HSC"
+	  do
+	      ### Loop over all NISP bands.
+	      for ending in "" #_minaper1p0 #_stars _stars0p7
+	      do
+		  for band in Y J H
+		  do
+		      wdband=${mdfield}/${band}
+		      if [ -s ${wdband}/${field_name}${suffix}_${band}_smart${ending}_full.cat ] && \
+			     [ ! -s $wdband/${field_name}${suffix}_${band}_smart${ending}_full_2MASS_${band}_offset.asc ]
+		      then
+			  echo -n bash @RUNROOT@/@SCRIPTPATH@/compare_2MASS_K1000.sh \
+			       ${wdband} \
+			       $TWOMASS_cat \
+			       ${wdband}/${field_name}${suffix}_${band}_smart${ending}_full.cat \
+			       ${band} \
+			       16 18 \
+			       $field_name \;
+		      fi
+		  done
+	      done
+	  done
+      fi
+      echo sleep 1
+  fi
+done
+
 ### Paste the measurements from individual bands
 ### into a full 9-band catalogue
 for mode in ${MODE}
 do
   if [ "${mode}" = "MERGE" ]; then
-      for incat in $cat_LDAC3 # $cat_LDAC $cat_LDAC2
+      for incat in $cat_LDAC $cat_LDAC2 $cat_LDAC3
       do
 	  suffix=""
 	  if [ $incat = $cat_LDAC2 ]
@@ -806,13 +897,174 @@ do
   fi
 done
 
+### Paste the measurements from individual bands
+### into a full 9-band catalogue
+for mode in ${MODE}
+do
+  if [ "${mode}" = "MERGEEUCLID" ]; then
+      for incat in $cat_LDAC $cat_LDAC2 $cat_LDAC3
+      do
+	  suffix=""
+	  if [ $incat = $cat_LDAC2 ]
+	  then
+	      suffix="_SP"
+	  elif [ $incat = $cat_LDAC3 ]
+	  then
+	      suffix="_HSC"
+	  fi
+	  if [ ! -s ${mdfield}/${field_name}${suffix}_ugrizYJH.cat ]
+	  then
+	      #echo -n set -e \;
+	      echo -n cp $incat ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp0_$$ \;
+	      
+	      i=0
+	      
+	      ### Loop over all UNIONS bands.
+	      for band in u g r i z z2 VIS Y J H
+	      do
+		  echo -n echo $band minaper0p7 \;
+		  echo -n echo \;
+		  if [ -e ${mdfield}/${band}/${field_name}${suffix}_${band}_smart_full.cat ]
+		  then
+		      echo -n ldacrenkey -i ${mdfield}/${band}/${field_name}${suffix}_${band}_smart_full.cat \
+			   -o ${mdfield}/${band}/${field_name}${suffix}_${band}_smart_full_rename.cat_$$ \
+			   -t OBJECTS -k \
+			   FLUX_GAAP_${band} FLUX_GAAP_0p7_${band} \
+			   FLUXERR_GAAP_${band} FLUXERR_GAAP_0p7_${band} \
+			   MAG_GAAP_${band} MAG_GAAP_0p7_${band} \
+			   MAGERR_GAAP_${band} MAGERR_GAAP_0p7_${band} \
+			   FLAG_GAAP FLAG_GAAP_0p7_${band} \
+			   GAAP_nexp GAAP_nexp_0p7_${band} \
+			   GAAP_chi_sq_dof GAAP_chi_sq_dof_0p7_${band} \;
+		      echo -n ldacjoinkey -o ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp$[$i+1]_$$ \
+			   -i ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp${i}_$$ \
+			   -p ${mdfield}/${band}/${field_name}${suffix}_${band}_smart_full_rename.cat_$$ \
+			   -t OBJECTS \
+			   -k MAG_GAAP_0p7_${band} MAGERR_GAAP_0p7_${band} FLUX_GAAP_0p7_${band} \
+			   FLUXERR_GAAP_0p7_${band} FLAG_GAAP_0p7_${band} GAAP_nexp_0p7_${band} \
+			   GAAP_chi_sq_dof_0p7_${band} \;
+		  else
+		      echo -n ldacaddkey -o ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp$[$i+1]_$$ \
+			   -i ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp${i}_$$ \
+			   -t OBJECTS \
+			   -k \
+			   MAG_GAAP_0p7_${band} -99.0 FLOAT \"${band} magnitude\" \
+			   MAGERR_GAAP_0p7_${band} -99.0 FLOAT \"${band} magnitude error\" \
+			   FLUX_GAAP_0p7_${band} -99.0 FLOAT \"${band} flux\" \
+			   FLUXERR_GAAP_0p7_${band} -99.0 FLOAT \"${band} flux error\" \
+			   FLAG_GAAP_0p7_${band} 1 SHORT \"GAAP photometry Flag\" \
+			   GAAP_nexp_0p7_${band} 0 SHORT \"GAAP number of exposures\" \
+			   GAAP_chi_sq_dof_0p7_${band} -99.0 FLOAT \"GAAP chi^2/dof\" \;
+		  fi
+		  i=$[$i+1]
+		  echo -n echo $band minaper1p0 \;
+		  echo -n echo \;
+		  if [ -e ${mdfield}/${band}/${field_name}${suffix}_${band}_smart_minaper1p0_full.cat ]
+		  then
+		      echo -n ldacrenkey -i ${mdfield}/${band}/${field_name}${suffix}_${band}_smart_minaper1p0_full.cat \
+			   -o ${mdfield}/${band}/${field_name}${suffix}_${band}_smart_minaper1p0_full_rename.cat_$$ \
+			   -t OBJECTS -k \
+			   FLUX_GAAP_${band} FLUX_GAAP_1p0_${band} \
+			   FLUXERR_GAAP_${band} FLUXERR_GAAP_1p0_${band} \
+			   MAG_GAAP_${band} MAG_GAAP_1p0_${band} \
+			   MAGERR_GAAP_${band} MAGERR_GAAP_1p0_${band} \
+			   FLAG_GAAP FLAG_GAAP_1p0_${band} \
+			   GAAP_nexp GAAP_nexp_1p0_${band} \
+			   GAAP_chi_sq_dof GAAP_chi_sq_dof_1p0_${band} \;
+		      echo -n ldacjoinkey -o ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp$[$i+1]_$$ \
+			   -i ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp${i}_$$ \
+			   -p ${mdfield}/${band}/${field_name}${suffix}_${band}_smart_minaper1p0_full_rename.cat_$$ \
+			   -t OBJECTS \
+			   -k MAG_GAAP_1p0_${band} MAGERR_GAAP_1p0_${band} FLUX_GAAP_1p0_${band} \
+			   FLUXERR_GAAP_1p0_${band} FLAG_GAAP_1p0_${band} GAAP_nexp_1p0_${band} \
+			   GAAP_chi_sq_dof_1p0_${band} \;
+		  else
+		      echo -n ldacaddkey -o ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp$[$i+1]_$$ \
+			   -i ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp${i}_$$ \
+			   -t OBJECTS \
+			   -k \
+			   MAG_GAAP_1p0_${band} -99.0 FLOAT \"${band} magnitude\" \
+			   MAGERR_GAAP_1p0_${band} -99.0 FLOAT \"${band} magnitude error\" \
+			   FLUX_GAAP_1p0_${band} -99.0 FLOAT \"${band} flux\" \
+			   FLUXERR_GAAP_1p0_${band} -99.0 FLOAT \"${band} flux error\" \
+			   FLAG_GAAP_1p0_${band} 1 SHORT \"GAAP photometry Flag\" \
+			   GAAP_nexp_1p0_${band} 0 SHORT \"GAAP number of exposures\" \
+			   GAAP_chi_sq_dof_1p0_${band} -99.0 FLOAT \"GAAP chi^2/dof\" \;
+		  fi
+		  echo -n rm -f ${mdfield}/${band}/${field_name}${suffix}_${band}*_$$ \;
+		  i=$[$i+1]
+	      done
+	      
+	      echo -n echo Adding E_B-V \;
+	      echo -n echo \;
+	      #echo -n @RUNROOT@/INSTALL/anaconda2/bin/python @RUNROOT@/@SCRIPTPATH@/add_extinction_python2.py \
+	      #	   ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp${i}_$$ \
+	      #	   ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp$[$i+1]_$$ \
+	      #	   $RA \;
+	      echo -n python3 @RUNROOT@/@SCRIPTPATH@/add_extinction.py \
+		   ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp${i}_$$ \
+		   ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp$[$i+1]_$$ \;
+	      
+	      i=$[$i+1]
+	      
+	      echo -n echo Calculating absorption \;
+	      echo -n echo \;
+	      echo -n ldaccalc -i ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp${i}_$$ \
+		   -o ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp$[$i+1]_$$ \
+		   -t OBJECTS \
+		   -c \"EXTINCTION\*4.239\;\" -n EXTINCTION_u   \"Galactic extinction in the u band \(mag\)\"   -k FLOAT \
+		   -c \"EXTINCTION\*3.303\;\" -n EXTINCTION_g   \"Galactic extinction in the g band \(mag\)\"   -k FLOAT \
+		   -c \"EXTINCTION\*2.285\;\" -n EXTINCTION_r   \"Galactic extinction in the r band \(mag\)\"   -k FLOAT \
+		   -c \"EXTINCTION\*1.698\;\" -n EXTINCTION_i   \"Galactic extinction in the i band \(mag\)\"   -k FLOAT \
+		   -c \"EXTINCTION\*1.263\;\" -n EXTINCTION_z   \"Galactic extinction in the z band \(mag\)\"   -k FLOAT \
+		   -c \"EXTINCTION\*1.263\;\" -n EXTINCTION_z2  \"Galactic extinction in the z2 band \(mag\)\"  -k FLOAT \
+		   -c \"EXTINCTION\*1.088\;\" -n EXTINCTION_Y   \"Galactic extinction in the Y band \(mag\)\"   -k FLOAT \
+		   -c \"EXTINCTION\*0.709\;\" -n EXTINCTION_J   \"Galactic extinction in the J band \(mag\)\"   -k FLOAT \
+		   -c \"EXTINCTION\*0.449\;\" -n EXTINCTION_H   \"Galactic extinction in the H band \(mag\)\"   -k FLOAT \
+		   -c \"EXTINCTION\*1.698\;\" -n EXTINCTION_VIS \"Galactic extinction in the VIS band \(mag\)\" -k FLOAT \;
+	      
+	      i=$[$i+1]
+	      
+	      echo -n echo Adding tile names \;
+	      echo -n echo \;
+	      #echo -n ldacaddkey -i ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp${i}_$$ \
+	      #	   -o ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp \
+	      #	   -t OBJECTS -k \
+	      #	   MP_NAME \"${field_name}\" STRING \"Name of the pointing in MegaPipe convention\" \
+	      #	   THELI_NAME \"$THELI_name\" STRING \"Name of the pointing in THELI convention\" \;
+	      
+	      #echo -n @RUNROOT@/INSTALL/anaconda2/bin/python \
+	      echo -n python3 \
+		   @RUNROOT@/@SCRIPTPATH@/ldacaddkey.py \
+		   ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp${i}_$$ \
+		   ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp \
+		   OBJECTS \
+		   MP_NAME \"${field_name}\" \"Name of the pointing in MegaPipe convention\" \
+		   THELI_NAME \"$THELI_name\" \"Name of the pointing in THELI convention\" \;
+	      
+	      echo -n rm -f ${mdfield}/${field_name}${suffix}_ugrizYJH*_$$ \;
+	      
+	      echo -n echo Converting to magnitudes \;
+	      echo -n echo \;
+	      echo -n @RUNROOT@/INSTALL/anaconda2/bin/python \
+		   @RUNROOT@/@SCRIPTPATH@/convert_fluxes_to_magnitudes10.py \
+		   ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp \
+		   ${mdfield}/${field_name}${suffix}_ugrizYJH.cat \;
+	      
+	      echo -n rm -f ${mdfield}/${field_name}${suffix}_ugrizYJH.cat_tmp \;
+	  fi
+      done
+      echo sleep 1
+  fi
+done
+
 ### Comparisons SDSS (ugriz bands).
 ### Full tile.
 for mode in ${MODE}
 do
   if [ "${mode}" = "COMPTILEPOSTMERGE" ]; then
       SDSS_cat=${mdfield}/SDSS/${field_name}_sdssdr10_stars.cat
-      for suffix in "" # "_HSC" # "" "_SP"
+      for suffix in "" "_SP" "_HSC"
       do
 	  if [ -s ${mdfield}/${field_name}${suffix}_ugriz.cat ] && \
 		 [ ! -s ${mdfield}/phot_comp_SDSS/${field_name}${suffix}_ugriz_SDSS_r_offset.asc ]
@@ -834,7 +1086,7 @@ for mode in ${MODE}
 do
   if [ "${mode}" = "COMPTILEPSPOSTMERGE" ]; then
       PS_cat=${mdfield}/PS/${field_name}_PS1-DR2.cat
-      for suffix in "" # "_HSC" # "" "_SP"
+      for suffix in "" "_SP" "_HSC"
       do
 	  if [ -s ${mdfield}/${field_name}${suffix}_ugriz.cat ] && \
 		 [ ! -s ${mdfield}/phot_comp_PS/${field_name}${suffix}_ugriz_PS_r_offset.asc ]
@@ -856,7 +1108,7 @@ for mode in ${MODE}
 do
   if [ "${mode}" = "COMPTILEPGMPOSTMERGE" ]; then
       PGM_cat=${mdfield}/PGM/${field_name}_PGM.cat
-      for suffix in "" # "_HSC" # "" "_SP"
+      for suffix in "" "_SP" "_HSC"
       do
 	  if [ -s ${mdfield}/${field_name}${suffix}_ugriz.cat ] && \
 		 [ ! -s ${mdfield}/phot_comp_PGM/${field_name}${suffix}_ugriz_PGM_r_offset.asc ]
@@ -877,7 +1129,7 @@ for mode in ${MODE}
 do
   if [ "${mode}" = "BPZ" ]; then
       #echo -n "set -e ; "
-      for suffix in "" # "_HSC" # "" "_SP"
+      for suffix in "" "_SP" "_HSC"
       do
 	  for filters in ugriz griz # ugri # uriz
 	  do
@@ -905,6 +1157,64 @@ do
 		       0.01 \;
 		  echo -n @RUNROOT@/INSTALL/anaconda2/bin/python \
 		       @RUNROOT@/@SCRIPTPATH@/apply_extinction_ugrizz2.py \
+		       ${mdfield}/${field_name}${suffix}_${filters}_maglim_photoz.cat \
+		       ${mdfield}/${field_name}${suffix}_${filters}_photoz_ext.cat_tmp_$$ \;
+		  echo -n ldacaddtab -i ${mdfield}/${field_name}${suffix}_${filters}_photoz_ext.cat_tmp_$$ \
+		       -o ${mdfield}/${field_name}${suffix}_${filters}_photoz_ext.cat_tmp2_$$ \
+		       -p ${mdfield}/${field_name}${suffix}_${filters}_maglim_photoz.cat \
+		       -t FIELDS \;
+		  echo -n ldacdelkey -i ${mdfield}/${field_name}${suffix}_${filters}_photoz_ext.cat_tmp2_$$ \
+		       -o ${mdfield}/${field_name}${suffix}_${filters}_photoz_ext.cat \
+		       -t OBJECTS \
+		       -k  \
+		       MAG_LIM_0p7_u MAG_LIM_0p7_g MAG_LIM_0p7_r MAG_LIM_0p7_i MAG_LIM_0p7_z MAG_LIM_0p7_z2 \
+		       MAG_LIM_1p0_u MAG_LIM_1p0_g MAG_LIM_1p0_r MAG_LIM_1p0_i MAG_LIM_1p0_z MAG_LIM_1p0_z2 \;
+		  echo -n ldacdelkey -i ${mdfield}/${field_name}${suffix}_${filters}_maglim_photoz.cat \
+		       -o ${mdfield}/${field_name}${suffix}_${filters}_photoz.cat \
+		       -t OBJECTS \
+		       -k  \
+		       MAG_LIM_0p7_u MAG_LIM_0p7_g MAG_LIM_0p7_r MAG_LIM_0p7_i MAG_LIM_0p7_z MAG_LIM_0p7_z2 \
+		       MAG_LIM_1p0_u MAG_LIM_1p0_g MAG_LIM_1p0_r MAG_LIM_1p0_i MAG_LIM_1p0_z MAG_LIM_1p0_z2 \;
+		  echo -n rm -f ${mdfield}/${field_name}${suffix}_${filters}_photoz_ext.cat_tmp_$$ \
+		       ${mdfield}/${field_name}${suffix}_${filters}_photoz_ext.cat_tmp2_$$ \
+		       ${mdfield}/${field_name}${suffix}_${filters}_maglim.cat \
+		       ${mdfield}/${field_name}${suffix}_${filters}_maglim_photoz.cat \
+		       ${mdfield}/BPZ_photoz/${field_name}${suffix}_${filters}_maglim_photoz.probs \
+		       ${mdfield}/BPZ_photoz/${field_name}${suffix}_${filters}_maglim_photoz.flux_comparison \;
+	      fi
+	  done
+      done
+      echo sleep 1
+  fi
+done
+
+### Run BPZ
+for mode in ${MODE}
+do
+  if [ "${mode}" = "BPZEUCLID" ]; then
+      #echo -n "set -e ; "
+      for suffix in "" "_SP" "_HSC"
+      do
+	  for filters in ugrizYJH ugrizVISYJH
+	  do
+	      if [ ! -s ${mdfield}/${field_name}${suffix}_${filters}_photoz_ext.cat ]
+	      then
+		  filters2="u g r i z z2 VIS Y J H"
+		  case $filters in
+		      ugrizYJH) filters2="u g r i z z2 Y J H";;
+		      ugrizVISYJH) filters2="u g r i z z2 VIS Y J H";;
+		  esac
+		  echo -n @RUNROOT@/INSTALL/anaconda2/bin/python \
+		       @RUNROOT@/@SCRIPTPATH@/add_maglim10.py ${mdfield}/${field_name}${suffix}_ugrizYJH.cat \
+		       ${mdfield}/${field_name}${suffix}_${filters}_maglim.cat \;
+		  echo -n bash @RUNROOT@/@SCRIPTPATH@/create_bpz_photozs_NGVSprior_KiDS_2017_68CI.sh \
+		       ${mdfield}\
+		       ${field_name}${suffix}_${filters}_maglim.cat \
+		       \"$filters2\" \
+		       MAG_GAAP MAGERR_GAAP MAG_LIM FLAG_GAAP EXTINCTION AB \
+		       0.01 \;
+		  echo -n @RUNROOT@/INSTALL/anaconda2/bin/python \
+		       @RUNROOT@/@SCRIPTPATH@/apply_extinction_ugrizz2VISYJH.py \
 		       ${mdfield}/${field_name}${suffix}_${filters}_maglim_photoz.cat \
 		       ${mdfield}/${field_name}${suffix}_${filters}_photoz_ext.cat_tmp_$$ \;
 		  echo -n ldacaddtab -i ${mdfield}/${field_name}${suffix}_${filters}_photoz_ext.cat_tmp_$$ \
@@ -1185,23 +1495,24 @@ done
 for mode in ${MODE}
 do
     if [ "${mode}" = "COMPTILEZ" ]; then
-	for filters in  ugriz griz # ugri #uriz # ugri
+	for filters in ugriz griz # ugrizYJH ugrizYJHVIS # ugri #uriz # ugri
 	do
-	    for suffix in "" # "_HSC" # "" "_SP"
+	    for suffix in "" "_SP" "_HSC"
 	    do
 		for recalib in "" #"_recalibSDSSplus" #"_recalibSDSS" #"_recalibplus" # "_recalib" #""
 		do
 		    cat_file=${mdfield}/${field_name}${suffix}_${filters}_photoz${recalib}_ext.cat
 		    if [ -e $cat_file ]
 		    then
-			for label in SDSS specz
+			for label in specz # SDSS
 			do
 			    case $label in
 				SDSS) specz_cat=${mdfield}/SDSS/${field_name}_sdssdr10_galz.cat;;
-				specz) specz_cat=${mdfield}/specz/${field_name}_redshifts-2024-01-04.cat;;
+				#specz) specz_cat=${mdfield}/specz/${field_name}_redshifts-2024-01-04.cat;;
+				specz) specz_cat=${mdfield}/specz/${field_name}_redshifts-20261019.cat;;
 			    esac
-			    if [ -e $specz_cat ] && \
-				   [ ! -s ${mdfield}/${field_name}${suffix}_${filters}_photoz${recalib}_ext_${label}_zz.txt ]
+			    if [ -e $specz_cat ] #&& \
+				   #[ ! -s ${mdfield}/${field_name}${suffix}_${filters}_photoz${recalib}_ext_${label}_zz.txt ]
 			    then
 				echo -n bash @RUNROOT@/@SCRIPTPATH@/compare_z.sh \
 				     ${mdfield} \
@@ -1253,7 +1564,7 @@ do
 		fi
 	    done
 	    echo -n @RUNROOT@/INSTALL/theli-@THELIPACKVERS@/bin/@MACHINE@/ic -p 16 \
-		 \'0 64 \%1 0 \> \? 0 16 \%2 0 \> \? \+ 0 32 \%3 0 \> \? \+ 0 128 \%4 0 \> \? \+ 0 256 \%5 0 \> \? \+ 0 2048 \%6 0 \> \? \+\' \
+		 \'0 64 \%1 0 \> \? 0 16 \%2 0 \> \? \+ 0 32 \%3 0 \> \? \+ 0 128 \%4 0.00001 \> \? \+ 0 256 \%5 0 \> \? \+ 0 2048 \%6 0.00001 \> \? \+\' \
 		 ${mdfield}/r/${field_name}_r.weight2.fits \
 		 ${mdfield}/u/${field_name}_u.weight2.fits \
 		 ${mdfield}/g/${field_name}_g.weight2.fits \
@@ -1271,6 +1582,9 @@ do
 	echo -n python3 @RUNROOT@/@SCRIPTPATH@/mask_fractions.py \
 	     ${mdfield}/${field_name}_ugriz.mask.fits.gz \
 	     \> ${mdfield}/${field_name}_ugriz_mask_fractions.txt \;
+	echo -n python3 @RUNROOT@/@SCRIPTPATH@/mag_minus99_fractions.py \
+	     ${mdfield}/${field_name}_ugriz.cat \
+	     \> ${mdfield}/${field_name}_ugriz_mag_minus99_fractions.txt \;
 	if [ ! -s ${mdfield}/r/${field_name}_r_maskstars.reg ]
 	then
 	    #echo -n cd /arc/home/hendrik/src/automask/scripts/Linux_64 \;
@@ -1337,7 +1651,7 @@ for mode in ${MODE}
 do
   if [ "${mode}" = "COPY" ]; then
       #### Copy data from /scratch to permanent storage.
-      echo rsync -atvu ${mdfield} /arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6/
+      echo rsync -atvuz ${mdfield} /arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6/
   fi
 done
 
@@ -1345,8 +1659,18 @@ done
 for mode in ${MODE}
 do
   if [ "${mode}" = "COPYBACK" ]; then
-      #### Copy data from /scratch to permanent storage.
-      echo rsync --exclude old_PS-DR4 -atvu /arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6/${field_name} ${md}/
+      #### Copy data from permanent storage to /scratch.
+      #echo rsync --exclude old_PS-DR4 "*.fits" -atvuz /arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6/${field_name} ${md}/
+      #### Copy data from permanent storage to /scratch omitting FITS images (needed for GAUSSIANISE and GAAP).
+      #echo rsync --exclude="old_PS-DR4" --exclude="*.fits" -atvuz /arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6/${field_name} ${md}/
+      ### Copy data from permanent storage to /scratch omitting FITS images but including weights.
+      echo rsync --include="*.weight.fits" --exclude="old_PS-DR4" --exclude="*.fits" -atvuz /arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6/${field_name} ${md}/
+      #### Copy data from permanent storage to /scratch for modes ZPREP and COMPTILEZ.
+      #echo rsync -atvuz -m \
+      #	   --include="*/" \
+      #	   --include="${field_name}*_photoz_ext.cat" \
+      #	   --exclude="*" \
+      #	   /arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6/${field_name} ${md}/
   fi
 done
 
