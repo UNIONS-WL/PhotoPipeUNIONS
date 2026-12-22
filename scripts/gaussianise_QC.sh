@@ -22,6 +22,7 @@ export PATH=@RUNROOT@/INSTALL/anaconda2/bin/:${PATH}
 export PATH=@RUNROOT@/INSTALL/wcstools-3.9.6/bin/:${PATH}
 export PATH=@RUNROOT@/INSTALL/tex/bin/x86_64-linux/:${PATH}
 export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:@RUNROOT@/INSTALL/anaconda2/photopipe_env/lib/:@RUNROOT@/INSTALL/anaconda2/lib/
+export PATH=@RUNROOT@/INSTALL/theli-@THELIPACKVERS@/bin/@MACHINE@/:${PATH}
 set -e
 #}}}
 
