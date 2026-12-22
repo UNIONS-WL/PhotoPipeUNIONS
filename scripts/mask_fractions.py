@@ -10,9 +10,6 @@ image = hdu[0].data
 
 npix = np.prod(image.shape)
 
-#print(image[0:10,0:10])
-#print(np.bitwise_and(image[0:10,0:10],32))
-
 filters = {16:"u", 32:"g", 64:"r", 128:"i", 256:"z", 2048:"z2"}
 
 for bit in (16,32,64,128,256,2048):
