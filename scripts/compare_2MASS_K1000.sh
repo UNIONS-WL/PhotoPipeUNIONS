@@ -26,6 +26,7 @@ cat=$3
 band=$4
 mag_min=$5
 mag_max=$6
+field=$7
 
 base=`basename $cat .cat`
 
@@ -39,24 +40,9 @@ then
     band2=K
 fi
 
-case $band in
-    Z)  EBcorr=0.370; ABcorr=0.521; CT=1.025;  band_col1=J; band_col2=H; const=0.0;; # v1.3
-    Y)  EBcorr=0.140; ABcorr=0.618; CT=0.610;  band_col1=J; band_col2=H; const=0.0;; # v1.3
-    J)  EBcorr=0.010; ABcorr=0.92;  CT=-0.077; band_col1=J; band_col2=H; const=0.0;; # v1.3
-    H)  EBcorr=0.015; ABcorr=1.38;  CT=0.032;  band_col1=J; band_col2=H; const=0.0;; # v1.3
-    Ks) EBcorr=0.005; ABcorr=1.84;  CT=0.010;  band_col1=J; band_col2=K; const=0.0;; # v1.3
-    #Z)  ABcorr=0.521; CT=-0.077;  band_col1=J; band_col2=K; const=0.859;;  # v1.4
-    #Y)  ABcorr=0.618; CT=-0.019;  band_col1=J; band_col2=K; const=0.457;;  # v1.4
-    #J)  ABcorr=0.92;  CT=0.006;   band_col1=J; band_col2=K; const=-0.031;; # v1.4
-    #H)  ABcorr=1.38;  CT=-0.005;  band_col1=J; band_col2=K; const=0.015;;  # v1.4
-    #Ks) ABcorr=1.84;  CT=-0.007;  band_col1=J; band_col2=K; const=-0.006;; # v1.4
-esac
-#Average Schelgal dust value in KiDS
-Schlegal=0.1
-
 associate -i $cat ${TWOMASS_cat} \
           -o $wd/tmp1.cat_$$ $wd/tmp2.cat_$$ \
-          -c @RUNROOT@/@CONFIGPATH@/associate_K1000.conf
+          -c @RUNROOT@/@CONFIGPATH@/associate_UNIONS.conf
 
 bash @RUNROOT@/@SCRIPTPATH@/make_make_ssc_conf -i $wd/tmp1.cat_$$ -c 0 > $wd/make_ssc.conf_$$
 bash @RUNROOT@/@SCRIPTPATH@/make_make_ssc_conf -i $wd/tmp2.cat_$$ -c 1 | \
@@ -78,9 +64,27 @@ ldacrentab -i $wd/merg_2MASS_comp.cat_$$ -o $wd/${base}_2MASS.cat \
 
 rm $wd/*_$$
 
+case $band in
+    #Z)  EBcorr=0.370; ABcorr=0.521; CT=1.025;  band_col1=J; band_col2=H; const=0.0;; # v1.3
+    #Y)  EBcorr=0.140; ABcorr=0.618; CT=0.610;  band_col1=J; band_col2=H; const=0.0;; # v1.3
+    #J)  EBcorr=0.010; ABcorr=0.92;  CT=-0.077; band_col1=J; band_col2=H; const=0.0;; # v1.3
+    #H)  EBcorr=0.015; ABcorr=1.38;  CT=0.032;  band_col1=J; band_col2=H; const=0.0;; # v1.3
+    #Ks) EBcorr=0.005; ABcorr=1.84;  CT=0.010;  band_col1=J; band_col2=K; const=0.0;; # v1.3
+    #Z)  ABcorr=0.521; CT=-0.077;  band_col1=J; band_col2=K; const=0.859;;  # v1.4
+    #Y)  ABcorr=0.618; CT=-0.019;  band_col1=J; band_col2=K; const=0.457;;  # v1.4
+    #J)  ABcorr=0.92;  CT=0.006;   band_col1=J; band_col2=K; const=-0.031;; # v1.4
+    #H)  ABcorr=1.38;  CT=-0.005;  band_col1=J; band_col2=K; const=0.015;;  # v1.4
+    #Ks) ABcorr=1.84;  CT=-0.007;  band_col1=J; band_col2=K; const=-0.006;; # v1.4
+    Y)  EBcorr=0.140; ABcorr=0.618; CT=1.134;  band_col1=J; band_col2=H; const=-0.005;; # Schirmer et al. (2022), equation E.14
+    J)  EBcorr=0.010; ABcorr=0.92;  CT=0.787;  band_col1=J; band_col2=H; const=-0.007;; # Schirmer et al. (2022), equation E.17
+    H)  EBcorr=0.015; ABcorr=1.38;  CT=-0.128; band_col1=J; band_col2=H; const=0.069;;  # Schirmer et al. (2022), equation E.20
+esac
+#Average Schelgal dust value in KiDS
+Schlegal=0.1
+
 ldactoasc -i $wd/${base}_2MASS.cat -t OBJECTS -s -b -k \
-    RAJ2000 \
-    DECJ2000 \
+    ALPHA_J2000 \
+    DELTA_J2000 \
     MAG_GAAP_$band \
     MAGERR_GAAP_$band \
     ${band2}mag_2MASS \
@@ -99,33 +103,38 @@ ldactoasc -i $wd/${base}_2MASS.cat -t OBJECTS -s -b -k \
     > $wd/${base}_2MASS_$band.asc
     #'{if ($3>0 && $3<99 && $4<0.5 && $6<=3 && $7>1 && $7<=4 && $8==2 && $9==1 && $10==0 && $11==0 && $12==0) print $1,$2,$3,$4,$5+('$CT'*($14-$15)+'$ABcorr'+('$EBcorr'*'$Schlegal')+'$const')}' \
 
-python @RUNROOT@/@SCRIPTPATH@/phot_offset.py $wd/${base}_2MASS_$band.asc $mag_min $mag_max \
+@RUNROOT@/INSTALL/anaconda2/bin/python @RUNROOT@/@SCRIPTPATH@/phot_offset.py \
+				       $wd/$base \
+				       $wd/${base}_2MASS_$band.asc \
+				       $mag_min $mag_max \
+				       $field \
+				       $band
        > $wd/${base}_2MASS_${band}_offset.asc
 
-median=`awk '{printf "%1.3f\n", $1}' $wd/${base}_2MASS_${band}_offset.asc`
-NMAD=`awk   '{printf "%1.3f\n", $2}' $wd/${base}_2MASS_${band}_offset.asc`
-mean=`awk   '{printf "%1.3f\n", $3}' $wd/${base}_2MASS_${band}_offset.asc`
-std=`awk    '{printf "%1.3f\n", $4}' $wd/${base}_2MASS_${band}_offset.asc`
-
-orig_dir=`pwd`
-
-cd $wd
-
-{
-    echo 'unset key'
-    echo 'set xlabel "'$band'\_2MASS"'
-    echo 'set ylabel "'$band'\_VIKING - '$band'\_2MASS"'
-    echo 'set term postscript eps color'
-    echo 'set output "'${base}_2MASS_${band}_smart.eps'"'
-    echo 'set arrow from '$mag_min',-2 to '$mag_min',2 nohead'
-    echo 'set arrow from '$mag_max',-2 to '$mag_max',2 nohead'
-    echo 'set label "median='$median'" at 14.1,1.5'
-    echo 'set label "NMAD='$NMAD'" at 14.1,1.3'
-    echo 'set label "mean='$mean'" at 14.1,1.1'
-    echo 'set label "std='$std'" at 14.1,0.9'
-    echo 'plot [14:18][-2:2]"'${base}_2MASS_${band}.asc'" u ($5):($3-$5), 0'
-}|gnuplot
-epstopdf ${base}_2MASS_${band}_smart.eps
-#rm ${base}_2MASS_${band}_smart.eps
-
-cd $orig_dir
+#median=`awk '{printf "%1.3f\n", $1}' $wd/${base}_2MASS_${band}_offset.asc`
+#NMAD=`awk   '{printf "%1.3f\n", $2}' $wd/${base}_2MASS_${band}_offset.asc`
+#mean=`awk   '{printf "%1.3f\n", $3}' $wd/${base}_2MASS_${band}_offset.asc`
+#std=`awk    '{printf "%1.3f\n", $4}' $wd/${base}_2MASS_${band}_offset.asc`
+#
+#orig_dir=`pwd`
+#
+#cd $wd
+#
+#{
+#    echo 'unset key'
+#    echo 'set xlabel "'$band'\_2MASS"'
+#    echo 'set ylabel "'$band'\_VIKING - '$band'\_2MASS"'
+#    echo 'set term postscript eps color'
+#    echo 'set output "'${base}_2MASS_${band}_smart.eps'"'
+#    echo 'set arrow from '$mag_min',-2 to '$mag_min',2 nohead'
+#    echo 'set arrow from '$mag_max',-2 to '$mag_max',2 nohead'
+#    echo 'set label "median='$median'" at 14.1,1.5'
+#    echo 'set label "NMAD='$NMAD'" at 14.1,1.3'
+#    echo 'set label "mean='$mean'" at 14.1,1.1'
+#    echo 'set label "std='$std'" at 14.1,0.9'
+#    echo 'plot [14:18][-2:2]"'${base}_2MASS_${band}.asc'" u ($5):($3-$5), 0'
+#}|gnuplot
+#epstopdf ${base}_2MASS_${band}_smart.eps
+##rm ${base}_2MASS_${band}_smart.eps
+#
+#cd $orig_dir
