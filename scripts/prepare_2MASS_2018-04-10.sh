@@ -31,7 +31,9 @@ KiDS_field=$2
 RA=$3
 Dec=$4
 
-python @RUNROOT@/@SCRIPTPATH@/get_standard_cat_2MASS.py \
+xxxyyy=`echo $KiDS_field|cut -d "." -f 2-3`
+
+@RUNROOT@/INSTALL/anaconda2/bin/python @RUNROOT@/@SCRIPTPATH@/get_standard_cat_2MASS.py \
        -r $RA \
        -d $Dec \
        --ra-range 70. \
@@ -60,11 +62,11 @@ ldacjoinkey -i $md/tmp1_$$ -p $md/SeqNr.cat \
 		 -o $md/tmp2_$$ -t OBJECTS -k SeqNr
 
 ldacaddtab -i $md/tmp2_$$ -o $md/tmp3_$$ \
-		-p /net/fohlen11/home/hendrik/data/KiDS/VOICE-COSMOS/KIDS-COSMOS_r_sci.cat \
+		-p $md/../CFIS.$xxxyyy.r.ldac.cat \
 		-t FIELDS
 
 ldactoasc -i $md/tmp3_$$ -t OBJECTS -b -s -k Qflg | \
-    gawk 'BEGIN{FS=""}{print $1,$2,$3}' \
+    gawk 'BEGIN{FS=""}{if (NF==3) print $1,$2,$3; else print 0,0,0}' \
     > $md/tmp4_$$
 
 asctoldac -a $md/tmp4_$$ -o $md/tmp5_$$ -c @RUNROOT@/@CONFIGPATH@/asctoldac_Qflg.conf
@@ -73,7 +75,7 @@ ldacjoinkey -i $md/tmp3_$$ -o $md/tmp6_$$ -p $md/tmp5_$$ \
 		 -t OBJECTS -k Qflg_J Qflg_H Qflg_K
 
 ldactoasc -i $md/tmp6_$$ -t OBJECTS -b -s -k Rflg | \
-    gawk 'BEGIN{FS=""}{print $1,$2,$3}' \
+    gawk 'BEGIN{FS=""}{if (NF==3) print $1,$2,$3; else print 0,0,0}' \
     > $md/tmp7_$$
 
 asctoldac -a $md/tmp7_$$ -o $md/tmp8_$$ -c @RUNROOT@/@CONFIGPATH@/asctoldac_Rflg.conf
@@ -82,7 +84,7 @@ ldacjoinkey -i $md/tmp6_$$ -o $md/tmp9_$$ -p $md/tmp8_$$ \
 		 -t OBJECTS -k Rflg_J Rflg_H Rflg_K
 
 ldactoasc -i $md/tmp9_$$ -t OBJECTS -b -s -k Bflg | \
-    gawk 'BEGIN{FS=""}{print $1,$2,$3}' \
+    gawk 'BEGIN{FS=""}{if (NF==3) print $1,$2,$3; else print 0,0,0}' \
     > $md/tmp10_$$
 
 asctoldac -a $md/tmp10_$$ -o $md/tmp11_$$ -c @RUNROOT@/@CONFIGPATH@/asctoldac_Bflg.conf
@@ -91,7 +93,7 @@ ldacjoinkey -i $md/tmp9_$$ -o $md/tmp12_$$ -p $md/tmp11_$$ \
 		 -t OBJECTS -k Bflg_J Bflg_H Bflg_K
 
 ldactoasc -i $md/tmp12_$$ -t OBJECTS -b -s -k Cflg | \
-    gawk 'BEGIN{FS=""}{print $1,$2,$3}' \
+    gawk 'BEGIN{FS=""}{if (NF==3) print $1,$2,$3; else print 0,0,0}' \
     > $md/tmp13_$$
 
 asctoldac -a $md/tmp13_$$ -o $md/tmp14_$$ -c @RUNROOT@/@CONFIGPATH@/asctoldac_Cflg.conf
@@ -99,7 +101,10 @@ asctoldac -a $md/tmp13_$$ -o $md/tmp14_$$ -c @RUNROOT@/@CONFIGPATH@/asctoldac_Cf
 ldacjoinkey -i $md/tmp12_$$ -o $md/tmp15_$$ -p $md/tmp14_$$ \
 		 -t OBJECTS -k Cflg_J Cflg_H Cflg_K
 
-cp $md/tmp15_$$ $md/${KiDS_field}_2MASS.cat
+ldacrenkey -i $md/tmp15_$$ -o $md/tmp16_$$ -t OBJECTS \
+	   -k RAJ2000 ALPHA_J2000 DECJ2000 DELTA_J2000
+
+cp $md/tmp16_$$ $md/${KiDS_field}_2MASS.cat
 
 rm $md/*_$$ 
 
