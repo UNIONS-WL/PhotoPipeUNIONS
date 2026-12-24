@@ -582,7 +582,8 @@ done
 for mode in ${MODE}
 do
     if [ "${mode}" = "PGMPREP" ]; then
-	if [ ! -s ${mdfield}/PGM/${field_name}_PGM.cat ]
+	if [ ! -s ${mdfield}/PGM/${field_name}_PGM.cat ] || \
+	       [ ! -s ${mdfield}/PGM/${field_name}_PGM_u.cat ]
 	then
 	    echo -n mkdir ${mdfield}/PGM \;
 	    echo -n bash -xv @RUNROOT@/@SCRIPTPATH@/retrieve_PGM.sh ${mdfield}/ $field_name $RA $Dec \;
@@ -685,15 +686,20 @@ do
 	      ### Loop over all UNIONS bands.
 	      for ending in "" _minaper1p0 #_stars _stars0p7
 	      do
-		  for band in g r i z z2
+		  for band in u g r i z z2
 		  do
 		      wdband=${mdfield}/${band}
+		      PGM_cat2=$PGM_cat
+		      if [ $band = 'u' ]
+		      then
+			  PGM_cat2=${mdfield}/PGM/${field_name}_PGM_u.cat
+		      fi
 		      if [ -s ${wdband}/${field_name}${suffix}_${band}_smart${ending}_full.cat ] && \
 			     [ ! -s $wdband/${field_name}${suffix}_${band}_smart${ending}_full_PGM_${band}_offset.asc ]
 		      then
 			  echo -n bash @RUNROOT@/@SCRIPTPATH@/compare_PGM.sh \
 			       ${wdband} \
-			       $PGM_cat \
+			       $PGM_cat2 \
 			       ${wdband}/${field_name}${suffix}_${band}_smart${ending}_full.cat \
 			       ${band} ${field_name} \;
 		      fi
@@ -1108,6 +1114,7 @@ for mode in ${MODE}
 do
   if [ "${mode}" = "COMPTILEPGMPOSTMERGE" ]; then
       PGM_cat=${mdfield}/PGM/${field_name}_PGM.cat
+      PGM_catu=${mdfield}/PGM/${field_name}_PGM_u.cat
       for suffix in "" "_SP" "_HSC"
       do
 	  if [ -s ${mdfield}/${field_name}${suffix}_ugriz.cat ] && \
@@ -1116,6 +1123,15 @@ do
 	      echo -n bash @RUNROOT@/@SCRIPTPATH@/compare_PGM_griz.sh \
 		   ${mdfield} \
 		   $PGM_cat \
+		   ${mdfield}/${field_name}${suffix}_ugriz.cat \
+		   ${field_name} \;
+	  fi
+	  if [ -s ${mdfield}/${field_name}${suffix}_ugriz.cat ] && \
+		 [ ! -s ${mdfield}/phot_comp_PGM/${field_name}${suffix}_ugriz_PGM_u_offset.asc ]
+	  then
+	      echo -n bash @RUNROOT@/@SCRIPTPATH@/compare_PGM_u.sh \
+		   ${mdfield} \
+		   $PGM_catu \
 		   ${mdfield}/${field_name}${suffix}_ugriz.cat \
 		   ${field_name} \;
 	  fi
@@ -1245,250 +1261,6 @@ do
       echo sleep 1
   fi
 done
-
-#### Run BPZ
-#for mode in ${MODE}
-#do
-#  if [ "${mode}" = "BPZRECALIB" ]; then
-#      echo -n "set -e ; "
-#      for suffix in "" #"_SP"
-#      do
-#	  for filters in ugriz #ugri uriz
-#	  do
-#	      filters2="u g r i z"
-#	      if [ $filters = "ugri" ]
-#	      then
-#		  filters2="u g r i"
-#	      elif [ $filters = "uriz" ]
-#	      then
-#		  filters2="u r i z"
-#	      fi
-#	      for filter in $filters2
-#	      do
-#		  case $filter in
-#		      "u") offset=-0.061;;
-#		      "g") offset=-0.036;;
-#		      "r") offset=-0.031;;
-#		      "i") offset=0.036;;
-#		      "z") offset=-0.006;;
-#		  esac
-#		  echo $filter $offset
-#	      done > $mdfield/${field_name}_${filters}_offsets.asc
-#	      echo -n @RUNROOT@/INSTALL/anaconda2/bin/python \
-#		   @RUNROOT@/@SCRIPTPATH@/add_maglim5.py ${mdfield}/${field_name}${suffix}_ugriz.cat \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_maglim.cat \;
-#	      echo -n bash @RUNROOT@/@SCRIPTPATH@/create_bpz_photozs_NGVSprior_KiDS_2017_68CI.sh \
-#		   ${mdfield}\
-#		   ${field_name}${suffix}_${filters}_maglim.cat \
-#		   \"$filters2\" \
-#		   MAG_GAAP MAGERR_GAAP MAG_LIM FLAG_GAAP EXTINCTION AB \
-#		   0.01 \
-#		   $mdfield/${field_name}_${filters}_offsets.asc \
-#		   _recalib \;
-#	      echo -n @RUNROOT@/INSTALL/anaconda2/bin/python \
-#		   @RUNROOT@/@SCRIPTPATH@/apply_extinction_ugriz.py \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_maglim_photoz_recalib.cat \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalib_ext.cat_tmp_$$ \;
-#	      echo -n ldacaddtab -i ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalib_ext.cat_tmp_$$ \
-#		   -o ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalib_ext.cat_tmp2_$$ \
-#		   -p ${mdfield}/${field_name}${suffix}_${filters}_maglim_photoz_recalib.cat \
-#		   -t FIELDS \;
-#	      echo -n ldacdelkey -i ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalib_ext.cat_tmp2_$$ \
-#		   -o ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalib_ext.cat \
-#		   -t OBJECTS \
-#		   -k  \
-#		   MAG_LIM_0p7_u MAG_LIM_0p7_g MAG_LIM_0p7_r MAG_LIM_0p7_i MAG_LIM_0p7_z \
-#		   MAG_LIM_1p0_u MAG_LIM_1p0_g MAG_LIM_1p0_r MAG_LIM_1p0_i MAG_LIM_1p0_z \;
-#	      echo rm -f ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalib_ext.cat_tmp_$$ \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalib_ext.cat_tmp2_$$ \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_maglim.cat \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_maglim_photoz.cat \
-#		   ${mdfield}/BPZ_photoz_recalib/${field_name}${suffix}_${filters}_maglim_photoz_recalib.probs \
-#		   ${mdfield}/BPZ_photoz_recalib/${field_name}${suffix}_${filters}_maglim_photoz_recalib.flux_comparison
-#	  done
-#      done
-#  fi
-#done
-#
-#### Run BPZ
-#for mode in ${MODE}
-#do
-#  if [ "${mode}" = "BPZRECALIBPLUS" ]; then
-#      echo -n "set -e ; "
-#      for suffix in "" #"_SP"
-#      do
-#	  for filters in ugriz #ugri uriz
-#	  do
-#	      filters2="u g r i z"
-#	      if [ $filters = "ugri" ]
-#	      then
-#		  filters2="u g r i"
-#	      elif [ $filters = "uriz" ]
-#	      then
-#		  filters2="u r i z"
-#	      fi
-#	      for filter in $filters2
-#	      do
-#		  case $filter in
-#		      "u") offset=0.061;;
-#		      "g") offset=0.036;;
-#		      "r") offset=0.031;;
-#		      "i") offset=-0.036;;
-#		      "z") offset=0.006;;
-#		  esac
-#		  echo $filter $offset
-#	      done > $mdfield/${field_name}_${filters}_offsetsplus.asc
-#	      echo -n @RUNROOT@/INSTALL/anaconda2/bin/python \
-#		   @RUNROOT@/@SCRIPTPATH@/add_maglim5.py ${mdfield}/${field_name}${suffix}_ugriz.cat \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_maglim.cat \;
-#	      echo -n bash @RUNROOT@/@SCRIPTPATH@/create_bpz_photozs_NGVSprior_KiDS_2017_68CI.sh \
-#		   ${mdfield}\
-#		   ${field_name}${suffix}_${filters}_maglim.cat \
-#		   \"$filters2\" \
-#		   MAG_GAAP MAGERR_GAAP MAG_LIM FLAG_GAAP EXTINCTION AB \
-#		   0.01 \
-#		   $mdfield/${field_name}_${filters}_offsetsplus.asc \
-#		   _recalibplus \;
-#	      echo -n @RUNROOT@/INSTALL/anaconda2/bin/python \
-#		   @RUNROOT@/@SCRIPTPATH@/apply_extinction_ugriz.py \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_maglim_photoz_recalibplus.cat \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibplus_ext.cat_tmp_$$ \;
-#	      echo -n ldacaddtab -i ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibplus_ext.cat_tmp_$$ \
-#		   -o ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibplus_ext.cat_tmp2_$$ \
-#		   -p ${mdfield}/${field_name}${suffix}_${filters}_maglim_photoz_recalibplus.cat \
-#		   -t FIELDS \;
-#	      echo -n ldacdelkey -i ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibplus_ext.cat_tmp2_$$ \
-#		   -o ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibplus_ext.cat \
-#		   -t OBJECTS \
-#		   -k  \
-#		   MAG_LIM_0p7_u MAG_LIM_0p7_g MAG_LIM_0p7_r MAG_LIM_0p7_i MAG_LIM_0p7_z \
-#		   MAG_LIM_1p0_u MAG_LIM_1p0_g MAG_LIM_1p0_r MAG_LIM_1p0_i MAG_LIM_1p0_z \;
-#	      echo rm -f ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibplus_ext.cat_tmp_$$ \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibplus_ext.cat_tmp2_$$ \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_maglim.cat \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_maglim_photoz.cat \
-#		   ${mdfield}/BPZ_photoz_recalibplus/${field_name}${suffix}_${filters}_maglim_photoz_recalibplus.probs \
-#		   ${mdfield}/BPZ_photoz_recalibplus/${field_name}${suffix}_${filters}_maglim_photoz_recalibplus.flux_comparison
-#	  done
-#      done
-#  fi
-#done
-#
-#### Run BPZ
-#for mode in ${MODE}
-#do
-#  if [ "${mode}" = "BPZRECALIBSDSS" ]; then
-#      echo -n "set -e ; "
-#      for suffix in "" #"_SP"
-#      do
-#	  for filters in uriz # ugriz #ugri
-#	  do
-#	      filters2="u g r i z"
-#	      if [ $filters = "ugri" ]
-#	      then
-#		  filters2="u g r i"
-#	      elif [ $filters = "uriz" ]
-#	      then
-#		  filters2="u r i z"
-#	      fi
-#	      for filter in $filters2
-#	      do
-#		  awk '{printf "'$filter' %f\n",-$1}' \
-#		      ${mdfield}/${filter}/${field_name}_${filter}_smart_full_SDSS_${filter}_offset.asc
-#	      done > $mdfield/${field_name}_${filters}_offsetsSDSS.asc
-#	      echo -n @RUNROOT@/INSTALL/anaconda2/bin/python \
-#		   @RUNROOT@/@SCRIPTPATH@/add_maglim5.py ${mdfield}/${field_name}${suffix}_ugriz.cat \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_maglim.cat \;
-#	      echo -n bash @RUNROOT@/@SCRIPTPATH@/create_bpz_photozs_NGVSprior_KiDS_2017_68CI.sh \
-#		   ${mdfield}\
-#		   ${field_name}${suffix}_${filters}_maglim.cat \
-#		   \"$filters2\" \
-#		   MAG_GAAP MAGERR_GAAP MAG_LIM FLAG_GAAP EXTINCTION AB \
-#		   0.01 \
-#		   $mdfield/${field_name}_${filters}_offsetsSDSS.asc \
-#		   _recalibSDSS \;
-#	      echo -n @RUNROOT@/INSTALL/anaconda2/bin/python \
-#		   @RUNROOT@/@SCRIPTPATH@/apply_extinction_ugriz.py \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_maglim_photoz_recalibSDSS.cat \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibSDSS_ext.cat_tmp_$$ \;
-#	      echo -n ldacaddtab -i ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibSDSS_ext.cat_tmp_$$ \
-#		   -o ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibSDSS_ext.cat_tmp2_$$ \
-#		   -p ${mdfield}/${field_name}${suffix}_${filters}_maglim_photoz_recalibSDSS.cat \
-#		   -t FIELDS \;
-#	      echo -n ldacdelkey -i ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibSDSS_ext.cat_tmp2_$$ \
-#		   -o ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibSDSS_ext.cat \
-#		   -t OBJECTS \
-#		   -k  \
-#		   MAG_LIM_0p7_u MAG_LIM_0p7_g MAG_LIM_0p7_r MAG_LIM_0p7_i MAG_LIM_0p7_z \
-#		   MAG_LIM_1p0_u MAG_LIM_1p0_g MAG_LIM_1p0_r MAG_LIM_1p0_i MAG_LIM_1p0_z \;
-#	      echo rm -f ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibSDSS_ext.cat_tmp_$$ \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibSDSS_ext.cat_tmp2_$$ \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_maglim.cat \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_maglim_photoz.cat \
-#		   ${mdfield}/BPZ_photoz_recalibSDSS/${field_name}${suffix}_${filters}_maglim_photoz_recalibSDSS.probs \
-#		   ${mdfield}/BPZ_photoz_recalibSDSS/${field_name}${suffix}_${filters}_maglim_photoz_recalibSDSS.flux_comparison
-#	  done
-#      done
-#  fi
-#done
-#
-#### Run BPZ
-#for mode in ${MODE}
-#do
-#  if [ "${mode}" = "BPZRECALIBSDSSPLUS" ]; then
-#      echo -n "set -e ; "
-#      for suffix in "" #"_SP"
-#      do
-#	  for filters in ugriz #ugri uriz
-#	  do
-#	      filters2="u g r i z"
-#	      if [ $filters = "ugri" ]
-#	      then
-#		  filters2="u g r i"
-#	      elif [ $filters = "uriz" ]
-#	      then
-#		  filters2="u r i z"
-#	      fi
-#	      for filter in $filters2
-#	      do
-#		  awk '{printf "'$filter' %f\n",$1}' \
-#		      ${mdfield}/${filter}/${field_name}_${filter}_smart_full_SDSS_${filter}_offset.asc
-#	      done > $mdfield/${field_name}_${filters}_offsetsSDSSplus.asc
-#	      echo -n @RUNROOT@/INSTALL/anaconda2/bin/python \
-#		   @RUNROOT@/@SCRIPTPATH@/add_maglim5.py ${mdfield}/${field_name}${suffix}_ugriz.cat \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_maglim.cat \;
-#	      echo -n bash @RUNROOT@/@SCRIPTPATH@/create_bpz_photozs_NGVSprior_KiDS_2017_68CI.sh \
-#		   ${mdfield}\
-#		   ${field_name}${suffix}_${filters}_maglim.cat \
-#		   \"$filters2\" \
-#		   MAG_GAAP MAGERR_GAAP MAG_LIM FLAG_GAAP EXTINCTION AB \
-#		   0.01 \
-#		   $mdfield/${field_name}_${filters}_offsetsSDSSplus.asc \
-#		   _recalibSDSSplus \;
-#	      echo -n @RUNROOT@/INSTALL/anaconda2/bin/python \
-#		   @RUNROOT@/@SCRIPTPATH@/apply_extinction_ugriz.py \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_maglim_photoz_recalibSDSSplus.cat \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibSDSSplus_ext.cat_tmp_$$ \;
-#	      echo -n ldacaddtab -i ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibSDSSplus_ext.cat_tmp_$$ \
-#		   -o ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibSDSSplus_ext.cat_tmp2_$$ \
-#		   -p ${mdfield}/${field_name}${suffix}_${filters}_maglim_photoz_recalibSDSSplus.cat \
-#		   -t FIELDS \;
-#	      echo -n ldacdelkey -i ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibSDSSplus_ext.cat_tmp2_$$ \
-#		   -o ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibSDSSplus_ext.cat \
-#		   -t OBJECTS \
-#		   -k  \
-#		   MAG_LIM_0p7_u MAG_LIM_0p7_g MAG_LIM_0p7_r MAG_LIM_0p7_i MAG_LIM_0p7_z \
-#		   MAG_LIM_1p0_u MAG_LIM_1p0_g MAG_LIM_1p0_r MAG_LIM_1p0_i MAG_LIM_1p0_z \;
-#	      echo rm -f ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibSDSSplus_ext.cat_tmp_$$ \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_photoz_recalibSDSSplus_ext.cat_tmp2_$$ \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_maglim.cat \
-#		   ${mdfield}/${field_name}${suffix}_${filters}_maglim_photoz.cat \
-#		   ${mdfield}/BPZ_photoz_recalibSDSSplus/${field_name}${suffix}_${filters}_maglim_photoz_recalibSDSSplus.probs \
-#		   ${mdfield}/BPZ_photoz_recalibSDSSplus/${field_name}${suffix}_${filters}_maglim_photoz_recalibSDSSplus.flux_comparison
-#	  done
-#      done
-#  fi
-#done
 
 ### Comparison to SDSS redshifts.
 ### Full tile.
@@ -1662,9 +1434,9 @@ do
       #### Copy data from permanent storage to /scratch.
       #echo rsync --exclude old_PS-DR4 "*.fits" -atvuz /arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6/${field_name} ${md}/
       #### Copy data from permanent storage to /scratch omitting FITS images (needed for GAUSSIANISE and GAAP).
-      #echo rsync --exclude="old_PS-DR4" --exclude="*.fits" -atvuz /arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6/${field_name} ${md}/
+      echo rsync --exclude="old_PS-DR4" --exclude="*.fits" -atvuz /arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6/${field_name} ${md}/
       ### Copy data from permanent storage to /scratch omitting FITS images but including weights.
-      echo rsync --include="*.weight.fits" --exclude="old_PS-DR4" --exclude="*.fits" -atvuz /arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6/${field_name} ${md}/
+      #echo rsync --include="*.weight.fits" --exclude="old_PS-DR4" --exclude="*.fits" -atvuz /arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6/${field_name} ${md}/
       #### Copy data from permanent storage to /scratch for modes ZPREP and COMPTILEZ.
       #echo rsync -atvuz -m \
       #	   --include="*/" \
