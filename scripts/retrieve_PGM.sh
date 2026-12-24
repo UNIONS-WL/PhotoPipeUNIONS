@@ -54,4 +54,30 @@ then
 	       MAPNAXS2 0.0 LONG ""
 fi
 
+cadc-tap query \
+	 "SELECT ra,dec,u2Mega,goodphot FROM pgm.uuu_gaia WHERE ra>"$RAmin" AND ra<"$RAmax" AND dec>"$DECmin" and dec<"$DECmax \
+	 >$wd/${FIELD}_PGM_u.asc
+
+NLINESu=`wc -l $wd/${FIELD}_PGM_u.asc | awk '{print $1}'`
+if [ -f $wd/${FIELD}_PGM_u.asc ] && [ ${NLINESu} -gt 1 ]
+then
+    awk '{if (NR>2 && NF==4 && $4==1) print $0,1.033333e-4, 1.033333e-4, 0., 0}' \
+	    $wd/${FIELD}_PGM_u.asc | \
+	    awk 'BEGIN{i=1}!/"/{print i,$0;i++}' \
+	    > $wd/${FIELD}_PGM_u.tmp.dat_$$
+    asctoldac -a $wd/${FIELD}_PGM_u.tmp.dat_$$ \
+	      -o $wd/${FIELD}_PGM_u.tmp.cat_$$ \
+	      -c @RUNROOT@/@CONFIGPATH@/asctoldac_PGM_u.conf
+    ldacaddkey -i $wd/${FIELD}_PGM_u.tmp.cat_$$ \
+	       -o $wd/${FIELD}_PGM_u.cat -t FIELDS \
+	       -k CRVAL1 0.0 DOUBLE ""\
+	       CRVAL2 0.0 DOUBLE ""\
+	       CRPIX1 0.0 DOUBLE ""\
+	       CRPIX2 0.0 DOUBLE ""\
+	       CDELT1 0.0 DOUBLE ""\
+	       CDELT2 0.0 DOUBLE ""\
+	       MAPNAXS1 0.0 LONG ""\
+	       MAPNAXS2 0.0 LONG ""
+fi
+
 rm $wd/*_$$

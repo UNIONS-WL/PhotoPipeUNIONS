@@ -51,6 +51,6 @@ ldacrentab -i $wd/merg_PGM_comp.cat_$$ -o $wd/${base}_PGM.cat \
 
 rm $wd/*_$$
 
-python @RUNROOT@/@SCRIPTPATH@/phot_offset_FITS_PGM.py \
+python @RUNROOT@/@SCRIPTPATH@/phot_offset_FITS_PGM_preMERGE.py \
        $wd/${base}_PGM $wd/${base}_PGM.cat $band $field \
        > $wd/${base}_PGM_${band}_offset.asc

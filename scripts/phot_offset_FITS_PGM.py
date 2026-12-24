@@ -19,63 +19,27 @@ field = sys.argv[4]
 # https://arxiv.org/abs/1203.0297 (for i)
 
 if band == "u":
-    bandref = "g"
-    band1 = "g"
-    band2 = "i"
-    A0 =  0.823
-    A1 = -1.360
-    A2 =  4.18
-    A3 = -1.64
-    mag_min = 16.
-    mag_max = 19.
+    bandref = "u"
+    mag_min = 15.
+    mag_max = 17.
 elif band == "g":
     bandref = "g"
-    band1 = "g"
-    band2 = "r"
-    A0 =  0.005728
-    A1 =  0.061749
-    A2 = -0.001125
-    A3 =  0.
     mag_min = 17.
     mag_max = 19.
 elif band == "r":
     bandref = "r"
-    band1 = "g"
-    band2 = "i"
-    A0 =  0.003
-    A1 = -0.050
-    A2 =  0.0125
-    A3 = -0.00699
     mag_min = 18.
     mag_max = 20.
 elif band == "i":
     bandref = "i"
-    band1 = "g"
-    band2 = "i"
-    A0 =  0.
-    A1 =  0.
-    A2 =  0.
-    A3 =  0.
     mag_min = 16.
     mag_max = 19.
 elif band == "z":
     bandref = "z"
-    band1 = "z"
-    band2 = "y"
-    A0 = -0.005362
-    A1 = -0.221551
-    A2 = -0.308279
-    A3 =  0.
     mag_min = 16.
     mag_max = 19.
 elif band == "z2":
-    bandref = "z"
-    band1 = "z"
-    band2 = "y"
-    A0 =  0.
-    A1 =  0.
-    A2 =  0.
-    A3 =  0.
+    bandref = "z2"
     mag_min = 16.
     mag_max = 19.
 
@@ -83,34 +47,29 @@ catalogue = fits.open(infile)
 catdata = catalogue[1].data
 mag = catdata.field("MAG_GAAP_"+band)
 magref = catdata.field(bandref+"_PGM")
-#mag1 = catdata.field(band1+"_PGM")
-#mag2 = catdata.field(band2+"_PGM")
 magr07 = catdata.field("MAG_GAAP_0p7_r")
 magr10 = catdata.field("MAG_GAAP_1p0_r")
 magrdiff = np.abs(magr07 - magr10)
 
 filter1 = np.greater(magref,0.)
 filter2 = np.less(magref,99.)
-#filter3 = np.greater(mag1,0.)
-#filter4 = np.less(mag1,99.)
-#filter5 = np.greater(mag2,0.)
-#filter6 = np.less(mag2,99.)
 filter7 = np.greater(mag,mag_min)
 filter8 = np.less(mag,mag_max)
-filter9 = np.less(magrdiff,0.01)
-#filter = filter1 * filter2 * filter3 * filter4 * filter5 * filter6 * filter7 * filter8
+if band == 'u':
+    filter9 = np.less(magrdiff,0.05)
+else:
+    filter9 = np.less(magrdiff,0.02)
 filter = filter1 * filter2 * filter7 * filter8 * filter9
 
-delta = mag[filter]-magref[filter] #- (A0 + A1 * (mag1[filter]-mag2[filter]) + A2 * (mag1[filter]-mag2[filter])**2 + A3 * (mag1[filter]-mag2[filter])**3 )
+delta = mag[filter]-magref[filter]
 
 print np.median(delta), mad_std(delta), np.mean(delta), np.std(delta), np.shape(delta)[0]
 
 filter7 = np.greater(mag,mag_max)
 filter8 = np.less(mag,mag_min)
-#filterall = filter1 * filter2 * filter3 * filter4 * filter5 * filter6 * np.logical_or(filter7, filter8)
 filterall = filter1 * filter2 * np.logical_or(filter7, filter8)
 
-delta2 = mag[filterall]-magref[filterall] #- (A0 + A1 * (mag1[filterall]-mag2[filterall]) + A2 * (mag1[filterall]-mag2[filterall])**2 + A3 * (mag1[filterall]-mag2[filterall])**3 )
+delta2 = mag[filterall]-magref[filterall]
 
 fig, ax = plt.subplots(1)
 plt.title(field)
