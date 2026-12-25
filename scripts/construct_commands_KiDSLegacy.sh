@@ -212,6 +212,9 @@ do
 			 @RUNROOT@/@SCRIPTPATH@/extract_MPweight.py \
     			 $md/$field_name/$filter/${field_name}_${filter}.weightraw.fits \
     			 $md/$field_name/$filter/${field_name}_${filter}.weight.fits \;
+		    echo -n python3 @RUNROOT@/@SCRIPTPATH@/weightgt0_fraction.py \
+			 ${md}/${field_name}/$filter/${field_name}_${filter}.weight.fits \
+			 \> ${md}/${field_name}/$filter/${field_name}_${filter}_weightgt0_fraction.txt \;
 		    echo -n rm -f $md/$field_name/$filter/${field_name}_${filter}.weightraw.fits \
 			 $md/$field_name/$filter/${field_name}_${filter}.weightraw.fits.fz \;
 		fi
@@ -237,6 +240,9 @@ do
 	    then
 		echo -n vcp --vos-debug $base.fits $md/$field_name/$filter/${field_name}_${filter}.fits \;
 		echo -n vcp --vos-debug $base.weight.fits $md/$field_name/$filter/${field_name}_${filter}.weight.fits \;
+		echo -n python3 @RUNROOT@/@SCRIPTPATH@/weightgt0_fraction.py \
+		     ${md}/${field_name}/$filter/${field_name}_${filter}.weight.fits \
+		     \> ${md}/${field_name}/$filter/${field_name}_${filter}_weightgt0_fraction.txt \;
 	    fi
 	else
 	    set -e
@@ -259,6 +265,9 @@ do
 	    then
 		echo -n vcp --vos-debug $base.fits $md/$field_name/$filter/${field_name}_${filter}.fits \;
 		echo -n vcp --vos-debug $base.weight.fits $md/$field_name/$filter/${field_name}_${filter}.weight.fits \;
+		echo -n python3 @RUNROOT@/@SCRIPTPATH@/weightgt0_fraction.py \
+		     ${md}/${field_name}/$filter/${field_name}_${filter}.weight.fits \
+		     \> ${md}/${field_name}/$filter/${field_name}_${filter}_weightgt0_fraction.txt \;
 	    fi
 	else
 	    set -e
@@ -297,6 +306,9 @@ do
 			 $md/$field_name/$filter/${field_name}_${filter}.weight.tmp.fits \
 			 $md/$field_name/$filter/${field_name}_${filter}.01.fits \
 			 \> $md/$field_name/$filter/${field_name}_${filter}.weight.fits \;
+		    echo -n python3 @RUNROOT@/@SCRIPTPATH@/weightgt0_fraction.py \
+			 ${md}/${field_name}/$filter/${field_name}_${filter}.weight.fits \
+			 \> ${md}/${field_name}/$filter/${field_name}_${filter}_weightgt0_fraction.txt \;
 		    echo -n rm -f $md/$field_name/$filter/${field_name}_${filter}.01.fits \
 			 $md/$field_name/$filter/${field_name}_${filter}.weight.tmp.fits \;
 		    echo -n rm -f $md/$field_name/$filter/${field_name}_${filter}.raw.fits \;
@@ -339,6 +351,9 @@ do
 		     $md/$field_name/$filter/${field_name}_${filter}.weight.tmp.fits \
 		     $md/$field_name/$filter/${field_name}_${filter}.01.fits \
 		     \> $md/$field_name/$filter/${field_name}_${filter}.weight.fits \;
+		echo -n python3 @RUNROOT@/@SCRIPTPATH@/weightgt0_fraction.py \
+		     ${md}/${field_name}/$filter/${field_name}_${filter}.weight.fits \
+		     \> ${md}/${field_name}/$filter/${field_name}_${filter}_weightgt0_fraction.txt \;
 		echo -n rm -f $md/$field_name/$filter/${field_name}_${filter}.01.fits \
 		     $md/$field_name/$filter/${field_name}_${filter}.weight.tmp.fits \;
 		echo -n rm -f $md/$field_name/$filter/${field_name}_${filter}.raw.fits \;
@@ -377,6 +392,9 @@ do
 		then
     		    echo -n rsync -atvuz $base.fits $md/$field_name/$band/${field_name}_${band}.fits \;
     		    echo -n rsync -atvuz $base.weight.fits $md/$field_name/$band/${field_name}_${band}.weight.fits \;
+		    echo -n python3 @RUNROOT@/@SCRIPTPATH@/weightgt0_fraction.py \
+			 ${md}/${field_name}/$filter/${field_name}_${filter}.weight.fits \
+			 \> ${md}/${field_name}/$filter/${field_name}_${filter}_weightgt0_fraction.txt \;
 		fi
 	    else
 		set -e
@@ -850,7 +868,8 @@ do
 	      #	   ${mdfield}/${field_name}${suffix}_ugriz.cat_tmp${i}_$$ \
 	      #	   ${mdfield}/${field_name}${suffix}_ugriz.cat_tmp$[$i+1]_$$ \
 	      #	   $RA \;
-	      echo -n python3 @RUNROOT@/@SCRIPTPATH@/add_extinction.py \
+	      #echo -n python3 @RUNROOT@/@SCRIPTPATH@/add_extinction.py \
+	      echo -n @RUNROOT@/INSTALL/anaconda2/bin/python @RUNROOT@/@SCRIPTPATH@/add_extinction.py \
 		   ${mdfield}/${field_name}${suffix}_ugriz.cat_tmp${i}_$$ \
 		   ${mdfield}/${field_name}${suffix}_ugriz.cat_tmp$[$i+1]_$$ \;
 	      
@@ -894,7 +913,11 @@ do
 	      echo -n @RUNROOT@/INSTALL/anaconda2/bin/python \
 		   @RUNROOT@/@SCRIPTPATH@/convert_fluxes_to_magnitudes6.py \
 		   ${mdfield}/${field_name}${suffix}_ugriz.cat_tmp \
-		   ${mdfield}/${field_name}${suffix}_ugriz.cat \;
+		   ${mdfield}/${field_name}${suffix}_ugriz.cat \
+		   @ZPOFFSETSFILE@ \;
+	      echo -n python3 @RUNROOT@/@SCRIPTPATH@/mag_minus99_fractions.py \
+		   ${mdfield}/${field_name}${suffix}_ugriz.cat \
+		   \> ${mdfield}/${field_name}${suffix}_ugriz_mag_minus99_fractions.txt \;
 	      
 	      echo -n rm -f ${mdfield}/${field_name}${suffix}_ugriz.cat_tmp \;
 	  fi
@@ -1321,7 +1344,12 @@ do
 		fi
 		if [ -s ${mdfield}/$filter/${field_name}_$filter.weight.fits ]
 		then
-		    if [ -s ${mdfield}/$filter/${field_name}_${filter}_smart_full.cat ]
+		    
+		    weightgt0_fraction=`cat ${md}/${field_name}/$filter/${field_name}_${filter}_weightgt0_fraction.txt`
+		    weightgt0_fraction_r=`cat ${md}/${field_name}/r/${field_name}_r_weightgt0_fraction.txt`
+		    mag_minus99_fraction=`awk '{if ($2=='$filter') print $1}' ${mdfield}/${field_name}${suffix}_ugriz_mag_minus99_fractions.txt`
+		    GAaP_fail=`echo $weightgt0_fraction $weightgt0_fraction_r $mag_minus99_fraction|awk '{if ($1>$2) print 100-$1,$3; else print 100-$2,$3}'|awk '{if ($1+10 < $2) print 1; else print 0}'`
+		    if [ -s ${mdfield}/$filter/${field_name}_${filter}_smart_full.cat ] && [ $GAaP_fail -eq 0 ]
 		    then
 			echo -n ln -sf ${mdfield}/$filter/${field_name}_$filter.weight.fits ${mdfield}/$filter/${field_name}_$filter.weight2.fits \;
 		    else
@@ -1354,9 +1382,6 @@ do
 	echo -n python3 @RUNROOT@/@SCRIPTPATH@/mask_fractions.py \
 	     ${mdfield}/${field_name}_ugriz.mask.fits.gz \
 	     \> ${mdfield}/${field_name}_ugriz_mask_fractions.txt \;
-	echo -n python3 @RUNROOT@/@SCRIPTPATH@/mag_minus99_fractions.py \
-	     ${mdfield}/${field_name}_ugriz.cat \
-	     \> ${mdfield}/${field_name}_ugriz_mag_minus99_fractions.txt \;
 	if [ ! -s ${mdfield}/r/${field_name}_r_maskstars.reg ]
 	then
 	    #echo -n cd /arc/home/hendrik/src/automask/scripts/Linux_64 \;
@@ -1433,16 +1458,22 @@ do
   if [ "${mode}" = "COPYBACK" ]; then
       #### Copy data from permanent storage to /scratch.
       #echo rsync --exclude old_PS-DR4 "*.fits" -atvuz /arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6/${field_name} ${md}/
+      
       #### Copy data from permanent storage to /scratch omitting FITS images (needed for GAUSSIANISE and GAAP).
-      echo rsync --exclude="old_PS-DR4" --exclude="*.fits" -atvuz /arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6/${field_name} ${md}/
+      #echo rsync --exclude="old_PS-DR4" --exclude="*.fits" -atvuz /arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6/${field_name} ${md}/
+      
       ### Copy data from permanent storage to /scratch omitting FITS images but including weights.
       #echo rsync --include="*.weight.fits" --exclude="old_PS-DR4" --exclude="*.fits" -atvuz /arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6/${field_name} ${md}/
+      
       #### Copy data from permanent storage to /scratch for modes ZPREP and COMPTILEZ.
       #echo rsync -atvuz -m \
       #	   --include="*/" \
       #	   --include="${field_name}*_photoz_ext.cat" \
       #	   --exclude="*" \
       #	   /arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6/${field_name} ${md}/
+
+      #### Copy data from permanent storage to /scratch omitting FITS images and merged cats (for re-run of MERGE, BPZ, etc.).
+      echo rsync --exclude="old_PS-DR4" --exclude="*.fits" --exclude="*griz*" --exclude="BPZ_photoz" -atvuz /arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6/${field_name} ${md}/
   fi
 done
 

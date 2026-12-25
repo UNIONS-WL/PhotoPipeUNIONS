@@ -11,6 +11,7 @@ import os
 
 catname = sys.argv[1]
 outcat = sys.argv[2]
+offsets = sys.argv[3]
 
 ### read the input catalogue
 
@@ -27,7 +28,16 @@ for aperture in ('0p7', '1p0'):
         MAGZP = 30.
         if band == "g" or band == 'z':
             MAGZP = 27.
-            
+
+        if os.path.exists(offsets):
+            with open(offsets) as f:
+                for line in f:
+                    fields = line.split()
+                    if fields and fields[0] == band:
+                        offset = float(fields[6]) if len(fields) > 6 else 0.
+        print(offset)
+        MAGZP = MAGZP - offset
+        
         flag = ldac_table['FLAG_GAAP_'+aperture+'_'+band]
         flux = ldac_table['FLUX_GAAP_'+aperture+'_'+band]
         fluxerr = ldac_table['FLUXERR_GAAP_'+aperture+'_'+band]

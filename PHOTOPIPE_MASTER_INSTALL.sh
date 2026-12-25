@@ -60,6 +60,8 @@ DEEPZCAT=/net/home/fohlen11/hendrik/data/DEEP2/DEEP2_specz.cat
 ZCAT=/arc/home/hendrik/UNIONS/redshifts/zensus_20261019.parquet
 #Table to translate HSCPipe skytileID into UNIONS xxx.yyy
 HSCSKYIDLIST=/arc/home/hendrik/UNIONS/radec_center_new_unions_tracts_cfis_with_xxx_yyy.lis
+#MAGZP offsets from previous comparison to PGM
+ZPOFFSETSFILE=/arc/projects/unions/catalogues/unions/GAaP_photometry/UNIONS_DR6_QC/phot_comp/phot_comp_summary_PGM_tile_MERGE.txt
 #Machine type
 MACHINE=Linux_64 # can be seen using `uname`
 #THELI Path 
@@ -80,7 +82,7 @@ OPTLIST="NOCONFIG PACKROOT RUNROOT RUNTIME SURVEY USER \
   POINTINGLIST POINTINGLIMITSFILE \
   THELIPATH THELIPACKVERS NTHREAD \
   REFRESHRATE LOGFILE \
-  MACHINE DEEPZCAT ZCAT HSCSKYIDLIST\
+  MACHINE DEEPZCAT ZCAT HSCSKYIDLIST ZPOFFSETSFILE \
   CATDIR CATDIR2 CATDIR3 IMDIR IMDIREUCLID"
 #}}}
 
